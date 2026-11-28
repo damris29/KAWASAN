@@ -17,11 +17,11 @@ const navigation = [
 function Sidebar() {
   return (
     <aside className="relative z-30 flex w-full shrink-0 flex-col bg-[#102a38] text-white lg:sticky lg:top-0 lg:h-screen lg:w-[268px]">
-      <div className="flex flex-col items-center border-b border-white/10 px-5 py-4 lg:px-7 lg:py-7">
+      <div className="flex flex-col items-center border-b border-white/10 px-5 py-4 lg:px-7 lg:py-5">
         <img
           src="/kawasan-logo.svg"
           alt="KAWASAN"
-          className="w-28 lg:w-40 h-auto object-contain"
+          className="w-32 lg:w-40 h-auto object-contain"
         />
         <p className="mt-3 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400">
           Malaysia’s district data
