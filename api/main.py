@@ -8,6 +8,7 @@ app = FastAPI(
     version="0.1.0"
 )
 
+# Deployed frontends can set FRONTEND_ORIGINS to a comma-separated list.
 allowed_origins = [
     origin.strip()
     for origin in os.getenv(
@@ -43,7 +44,7 @@ def health():
 from pathlib import Path
 import pandas as pd
 
-# Locate the KAWASAN project directory
+# Resolve data paths from this file so the API can start from any directory.
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 KRDI_PATH = (
@@ -53,7 +54,7 @@ KRDI_PATH = (
     / "KAWASAN_KRDI_District_2024_v0.1.csv"
 )
 
-# Load KRDI data
+# Load the precomputed KRDI scores once at startup for rankings and district profiles.
 krdi_df = pd.read_csv(KRDI_PATH)
 
 
@@ -121,8 +122,7 @@ def get_district(district_code: str):
 }
     }
 
-# Step 63: District Intelligence API
-
+# The unified dataset holds the underlying indicators used for profiles and benchmarks.
 DISTRICT_PATH = (
     PROJECT_DIR
     / "data"
@@ -159,6 +159,7 @@ def get_district_intelligence(district_code: str):
 
     record = district.iloc[0]
 
+    # Group the source columns into the sections shown on the district profile.
     groups = {
         "economy": [
             "income_mean",
@@ -216,12 +217,10 @@ def get_district_intelligence(district_code: str):
         "indicators": indicators
     }
 
-# Step 64: Complete District Intelligence API
-
 @app.get("/api/districts/{district_code}/overview")
 def get_district_overview(district_code: str):
 
-    # Reuse our existing API functions
+    # Join the KRDI summary and underlying indicators using the same district code.
     krdi = get_district(district_code)
     intelligence = get_district_intelligence(district_code)
 
@@ -238,8 +237,7 @@ def get_district_overview(district_code: str):
         "indicators": intelligence["indicators"]
     }
 
-# Step 65: District Benchmarking API
-
+# The direction defines what counts as a better result for each indicator.
 BENCHMARK_INDICATORS = {
     "income_median": "higher",
     "poverty_absolute": "lower",
@@ -271,6 +269,7 @@ def get_district_benchmark(district_code: str):
 
     for indicator, direction in BENCHMARK_INDICATORS.items():
 
+        # Compare only districts that report a value for this indicator.
         values = district_df[indicator].dropna()
         value = record[indicator]
 
@@ -278,6 +277,7 @@ def get_district_benchmark(district_code: str):
             results[indicator] = None
             continue
 
+        # Count strictly better results so districts with equal values share a rank.
         if direction == "higher":
             rank = int((values > value).sum() + 1)
         else:
@@ -285,6 +285,7 @@ def get_district_benchmark(district_code: str):
 
         total = len(values)
 
+        # Rank 1 maps to 100. The last possible rank maps to 0.
         rank_position = (
             100 * (total - rank) / (total - 1)
             if total > 1 else None
@@ -310,8 +311,6 @@ def get_district_benchmark(district_code: str):
         "benchmark_scope": "National district comparison",
         "benchmarks": results
     }
-
-# Step 66: Development Gap Engine API
 
 @app.get("/api/districts/{district_code}/gaps")
 def get_district_gaps(district_code: str):
@@ -340,6 +339,7 @@ def get_district_gaps(district_code: str):
             "rank_position": position
         }
 
+        # The 25 and 75 cutoffs flag relative gaps and strengths for further review.
         if position >= 75:
             groups["relative_strengths"].append(item)
 
@@ -362,8 +362,6 @@ def get_district_gaps(district_code: str):
         },
         "development_gaps": groups
     }
-
-# Step 67: Infrastructure Access Gap API
 
 INFRASTRUCTURE_INDICATORS = [
     "piped_water",
@@ -397,6 +395,7 @@ def get_infrastructure_gaps(district_code: str):
             results[indicator] = None
             continue
 
+        # Measure the shortfall in percentage points from full access.
         access = float(value)
         shortfall = round(max(0, 100 - access), 2)
 
@@ -428,11 +427,10 @@ def get_infrastructure_gaps(district_code: str):
         }
     }
 
-# Step 68: Complete District Development Intelligence
-
 @app.get("/api/districts/{district_code}/full-intelligence")
 def get_full_district_intelligence(district_code: str):
 
+    # Assemble the district profile, national benchmarks, and both types of gap analysis.
     overview = get_district_overview(district_code)
     benchmark = get_district_benchmark(district_code)
     gaps = get_district_gaps(district_code)
@@ -463,8 +461,6 @@ def get_full_district_intelligence(district_code: str):
         }
     }
 
-# Step 69: District Comparison API
-
 from fastapi import Query
 
 
@@ -473,7 +469,7 @@ def compare_districts(
     district_a: str = Query(...),
     district_b: str = Query(...)
 ):
-    # Retrieve both districts using existing functions
+    # Validate both district codes and reuse the KRDI summaries from their profiles.
     first = get_district_overview(district_a)
     second = get_district_overview(district_b)
 
@@ -529,8 +525,6 @@ def compare_districts(
         "indicator_comparison": comparison
     }
 
-# Step 70: District Map Data API
-
 @app.get("/api/map/districts")
 def get_district_map_data():
 
@@ -545,7 +539,7 @@ def get_district_map_data():
 
     map_data = krdi_df[columns].copy()
 
-    # Exploratory KRDI score bands
+    # The map uses these exploratory score bands to color districts.
     def classify_krdi(score):
         if score >= 80:
             return "High"
@@ -570,8 +564,6 @@ def get_district_map_data():
         ),
         "districts": map_data.to_dict(orient="records")
     }
-
-# Step 74: GeoJSON Map API
 
 import json
 from pathlib import Path
@@ -598,13 +590,12 @@ def get_map_geojson():
 
     return geojson_data
 
-# Step 75: Individual District GeoJSON API
-
 @app.get("/api/map/geojson/{district_code}")
 def get_district_geojson(district_code: str):
 
     geojson_data = get_map_geojson()
 
+    # Match the boundary by district code and keep the FeatureCollection format.
     for feature in geojson_data["features"]:
 
         if (
@@ -621,15 +612,11 @@ def get_district_geojson(district_code: str):
         detail="District geographic boundary not found"
     )
 
-# Step 76: Map-to-Dashboard Integration
-
 @app.get("/api/map/districts/{district_code}/dashboard")
 def get_map_district_dashboard(district_code: str):
 
-    # Retrieve geographic information
+    # A map selection can fetch the district boundary and profile in one request.
     geographic_data = get_district_geojson(district_code)
-
-    # Retrieve socioeconomic intelligence
     intelligence_data = get_full_district_intelligence(district_code)
 
     return {
