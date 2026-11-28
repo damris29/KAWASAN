@@ -6,7 +6,7 @@ import DistrictSelector from "../components/DistrictSelector";
 import { useDistricts, useSelectedDistrict } from "../hooks/useDistricts";
 import useResource from "../hooks/useResource";
 import { detailPath, districtLink, indicatorLabel, indicatorValue, number, valid } from "../utils/analytics";
-
+import { TrendingUp, Minus, TrendingDown, AlertTriangle } from "lucide-react";
 const categories = {
   relative_strengths: { label: "Relative strength", color: "#0f766e" },
   middle_range: { label: "Middle range", color: "#a4540b" },
@@ -76,14 +76,65 @@ function GapAnalysis({ profile }) {
     substantial: infrastructure.summary.substantial_gap_indicators.includes(key),
   })).sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   const priorities = [...rows].sort((a, b) => Number(b.substantial) - Number(a.substantial));
+  const summaryCards = [
+    {
+      label: "Relative strengths",
+      count: development.summary.relative_strengths,
+      detail: "Rank position 75 and above",
+      icon: TrendingUp,
+    },
+    {
+      label: "Middle range",
+      count: development.summary.middle_range,
+      detail: "Rank position 25 to below 75",
+      color: "text-amber-800",
+      icon: Minus,
+    },
+    {
+      label: "Potential gaps",
+      count: development.summary.potential_gaps,
+      detail: "Rank position below 25",
+      color: "text-rose-800",
+      icon: TrendingDown,
+    },
+    {
+      label: "Substantial infrastructure shortfalls",
+      count: infrastructure.summary.substantial_gap_count,
+      detail: "Shortfall above 15 percentage points",
+      color: "text-rose-800",
+      icon: AlertTriangle,
+    },
+  ].filter(({ count }) => count !== 0);
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Relative strengths" value={number(development.summary.relative_strengths)} detail="Rank position 75 and above" />
-        <Stat label="Middle range" value={number(development.summary.middle_range)} detail="Rank position 25 to below 75" color="text-amber-800" />
-        <Stat label="Potential gaps" value={number(development.summary.potential_gaps)} detail="Rank position below 25" color="text-rose-800" />
-        <Stat label="Substantial infrastructure shortfalls" value={number(infrastructure.summary.substantial_gap_count)} detail="Shortfall above 15 percentage points" color="text-rose-800" />
+      <div>
+        <div
+          className="grid gap-4"
+          style={{
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+          }}
+        >
+          {summaryCards.map(({ count, ...card }) => (
+            <Stat
+              key={card.label}
+              {...card}
+              value={number(count)}
+            />
+          ))}
+        </div>
+
+        {!summaryCards.length && (
+          <EmptyState>
+            No non-zero categories reported.
+          </EmptyState>
+        )}
+
+        <p className="mt-2 text-xs text-slate-600">
+          Zero-count categories are hidden.
+          N/A means unavailable.
+        </p>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="How the District Ranks Nationally" description={benchmarkNote}>

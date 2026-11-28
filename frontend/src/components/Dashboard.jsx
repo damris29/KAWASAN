@@ -63,13 +63,37 @@ export function EmptyState({ children }) {
   return <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">{children}</p>;
 }
 
-export function DataTable({ columns, children, label }) {
+export function DataTable({
+  columns,
+  children,
+  label,
+  columnClasses = [],
+}) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200" tabIndex={0} role="region" aria-label={label}>
+    <div
+      className="overflow-x-auto rounded-xl border border-slate-200"
+      tabIndex={0}
+      role="region"
+      aria-label={label}
+    >
       <table className="w-full border-collapse text-left text-sm">
         <thead className="bg-slate-50 text-slate-700">
-          <tr>{columns.map((name) => <th key={name} scope="col" className="px-4 py-3 font-semibold">{name}</th>)}</tr>
+          <tr>
+            {columns.map((name, i) => (
+              <th
+                key={name}
+                scope="col"
+                className={
+                  "px-4 py-3 font-semibold " +
+                  (columnClasses[i] ?? "")
+                }
+              >
+                {name}
+              </th>
+            ))}
+          </tr>
         </thead>
+
         <tbody className="divide-y divide-slate-100 text-slate-700 [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold [&_tr:hover]:bg-slate-50">
           {children}
         </tbody>

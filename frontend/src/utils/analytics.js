@@ -84,4 +84,4 @@ export const districtLink = (code, route = "/districts") => route + "?district="
 export const detailPath = (code, suffix = "") => "/api/districts/" + encodeURIComponent(code) + suffix;
 export const geoPath = (code) => "/api/map/geojson/" + encodeURIComponent(code);
 export const statesFor = (districts) => [...new Set(districts.map((district) => district.state))].sort();
-export const comparisonColors = ["#0f766e", "#a4540b"];
+export const comparisonColors = ["#0f766e","#2563eb"];
