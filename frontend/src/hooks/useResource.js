@@ -2,28 +2,31 @@ import { useEffect, useState } from "react";
 import { getResource } from "../services/api";
 
 export default function useResource(path) {
-  const [attempt, setAttempt] = useState(0);
+  const [requestAttempt, setRequestAttempt] = useState(0);
   const [result, setResult] = useState(null);
 
   useEffect(() => {
     if (!path) return;
+
     const controller = new AbortController();
     getResource(path, controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setResult({ path, attempt, data });
+        if (!controller.signal.aborted) setResult({ path, requestAttempt, data });
       },
       (error) => {
-        if (!controller.signal.aborted) setResult({ path, attempt, error });
+        if (!controller.signal.aborted) setResult({ path, requestAttempt, error });
       },
     );
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, requestAttempt]);
 
-  const current = result?.path === path && result.attempt === attempt ? result : null;
+  const matchesRequest = result?.path === path && result?.requestAttempt === requestAttempt;
+  const currentResult = matchesRequest ? result : null;
+
   return {
-    data: current?.data,
-    error: current?.error,
-    loading: Boolean(path && !current),
-    retry: () => setAttempt((value) => value + 1),
+    data: currentResult?.data,
+    error: currentResult?.error,
+    loading: Boolean(path && !currentResult),
+    retry: () => setRequestAttempt((attempt) => attempt + 1),
   };
 }

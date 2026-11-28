@@ -4,23 +4,38 @@ import { bands, districtLink, noBand, number, statesFor } from "../utils/analyti
 import { buttonClass, DataTable, EmptyState, fieldClass, linkClass, Panel } from "./Dashboard";
 
 const pageSize = 15;
-const defaults = { state: "", category: "", sort: "rank" };
+const defaultFilters = { state: "", category: "", sort: "rank" };
 
 export default function DistrictRankingTable({ districts }) {
-  const [filters, setFilters] = useState(defaults);
+  const [filters, setFilters] = useState(defaultFilters);
   const [page, setPage] = useState(0);
-  const filtered = useMemo(() => districts.filter((district) =>
-    (!filters.state || district.state === filters.state) &&
-    (!filters.category || district.category === filters.category),
-  ).sort((a, b) => {
-    const rankOrder = (a.rank ?? Infinity) - (b.rank ?? Infinity);
-    const scoreOrder = (b.score ?? -Infinity) - (a.score ?? -Infinity);
-    return (filters.sort === "score" && scoreOrder) || rankOrder || a.name.localeCompare(b.name);
-  }), [districts, filters]);
-  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
+  const filtered = useMemo(() => {
+    const matchingDistricts = districts.filter((district) => {
+      const matchesState = !filters.state || district.state === filters.state;
+      const matchesCategory = !filters.category || district.category === filters.category;
+      return matchesState && matchesCategory;
+    });
 
-  function update(key, value) {
+    return matchingDistricts.sort((first, second) => {
+      const rankOrder = (first.rank ?? Infinity) - (second.rank ?? Infinity);
+      if (filters.sort === "score") {
+        const scoreOrder = (second.score ?? -Infinity) - (first.score ?? -Infinity);
+        if (scoreOrder) return scoreOrder;
+      }
+
+      return rankOrder || first.name.localeCompare(second.name);
+    });
+  }, [districts, filters]);
+  const pageStart = page * pageSize;
+  const visible = filtered.slice(pageStart, pageStart + pageSize);
+
+  function updateFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value }));
+    setPage(0);
+  }
+
+  function resetFilters() {
+    setFilters(defaultFilters);
     setPage(0);
   }
 
@@ -28,19 +43,19 @@ export default function DistrictRankingTable({ districts }) {
     <Panel title="National District Rankings" description="Districts with the same rank share a position. The score bands are exploratory.">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm">State or territory
-          <select className={fieldClass} value={filters.state} onChange={(e) => update("state", e.target.value)}>
+          <select className={fieldClass} value={filters.state} onChange={(event) => updateFilter("state", event.target.value)}>
             <option value="">All states</option>
             {statesFor(districts).map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>
         <label className="text-sm">KRDI band
-          <select className={fieldClass} value={filters.category} onChange={(e) => update("category", e.target.value)}>
+          <select className={fieldClass} value={filters.category} onChange={(event) => updateFilter("category", event.target.value)}>
             <option value="">All bands</option>
             {[...bands, noBand].map(({ label }) => <option key={label}>{label}</option>)}
           </select>
         </label>
         <label className="text-sm">Sort by
-          <select className={fieldClass} value={filters.sort} onChange={(e) => update("sort", e.target.value)}>
+          <select className={fieldClass} value={filters.sort} onChange={(event) => updateFilter("sort", event.target.value)}>
             <option value="rank">National rank</option>
             <option value="score">Highest KRDI score</option>
           </select>
@@ -48,7 +63,7 @@ export default function DistrictRankingTable({ districts }) {
       </div>
       <div className="my-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600" role="status">{filtered.length} {filtered.length === 1 ? "matching district" : "matching districts"}</p>
-        <button type="button" className={buttonClass} onClick={() => { setFilters(defaults); setPage(0); }}>Reset filters</button>
+        <button type="button" className={buttonClass} onClick={resetFilters}>Reset filters</button>
       </div>
       {visible.length ? (
         <>
@@ -62,7 +77,7 @@ export default function DistrictRankingTable({ districts }) {
             ))}
           </DataTable>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p>{page * pageSize + 1}–{page * pageSize + visible.length} of {filtered.length}</p>
+            <p>{pageStart + 1}–{pageStart + visible.length} of {filtered.length}</p>
             <div className="flex gap-2 [&_button:disabled]:opacity-40">
               <button type="button" className={buttonClass} disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
               <button type="button" className={buttonClass} disabled={(page + 1) * pageSize >= filtered.length} onClick={() => setPage(page + 1)}>Next</button>

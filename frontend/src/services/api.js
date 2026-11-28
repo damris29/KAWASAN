@@ -5,7 +5,12 @@ const api = axios.create({
   timeout: 90000,
 });
 
-const shared = new Map();
+const sharedPaths = new Set([
+  "/api/districts",
+  "/api/map/districts",
+  "/api/map/geojson",
+]);
+const sharedRequests = new Map();
 
 async function request(path, signal) {
   const { data } = await api.get(path, { signal });
@@ -16,17 +21,20 @@ async function request(path, signal) {
 }
 
 export function getResource(path, signal) {
-  if (!["/api/districts", "/api/map/districts", "/api/map/geojson"].includes(path)) {
+  if (!sharedPaths.has(path)) {
     return request(path, signal);
   }
-  if (!shared.has(path)) {
-    shared.set(path, request(path)
-      .catch((error) => {
-        shared.delete(path);
-        throw error;
-      }));
-  }
-  return shared.get(path);
+
+  const existingRequest = sharedRequests.get(path);
+  if (existingRequest) return existingRequest;
+
+  // Shared requests can outlive any one component that uses them.
+  const pendingRequest = request(path).catch((error) => {
+    sharedRequests.delete(path);
+    throw error;
+  });
+  sharedRequests.set(path, pendingRequest);
+  return pendingRequest;
 }
 
 export default api;

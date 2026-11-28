@@ -5,17 +5,20 @@ import useResource from "./useResource";
 
 export function useDistricts() {
   const resource = useResource("/api/districts");
-  const districts = useMemo(() => (resource.data?.districts ?? []).map(normalizeDistrict), [resource.data]);
+  const records = resource.data?.districts;
+  const districts = useMemo(() => (records ?? []).map(normalizeDistrict), [records]);
   return { ...resource, districts };
 }
 
 export function useSelectedDistrict(districts) {
   const [params, setParams] = useSearchParams();
-  const requested = params.get("district");
-  const district = requested === null ? districts[0] : districts.find(({ code }) => code === requested);
+  const requestedCode = params.get("district");
+  const district = requestedCode === null
+    ? districts[0]
+    : districts.find(({ code }) => code === requestedCode);
   return {
     district,
-    invalid: requested !== null && !district,
+    invalid: requestedCode !== null && !district,
     select: (code) => setParams(code ? { district: code } : {}),
   };
 }
